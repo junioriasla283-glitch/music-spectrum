@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#000000"
+        android:pathData="M0,0h108v108h-108z" />
+    <!-- 底部基线 -->
+    <path
+        android:fillColor="#66E5FF"
+        android:pathData="M14,68h80v2.5h-80z" />
+    <!-- 频谱波形 -->
+    <path
+        android:fillColor="#00E5FF"
+        android:pathData="M16,68 L22,52 L28,58 L35,34 L42,46 L48,26 L54,48 L61,38 L67,56 L73,32 L79,54 L86,44 L92,68 Z" />
+    <path
+        android:fillColor="#FFE600"
+        android:pathData="M35,34 L42,46 L48,26 L54,48 L51,48 L48,32 L42,50 L36,39 Z" />
+    <path
+        android:fillColor="#FF2E2E"
+        android:pathData="M45.5,33 L48,26 L50.5,33 Z" />
+    <path
+        android:fillColor="#FF2E2E"
+        android:pathData="M71,38 L73,32 L75,38 Z" />
+    <!-- 倒影 -->
+    <path
+        android:fillAlpha="0.38"
+        android:fillColor="#00E5FF"
+        android:pathData="M16,71 L22,78 L28,75 L35,84 L42,79 L48,86 L54,78 L61,82 L67,75 L73,83 L79,76 L86,79 L92,71 Z" />
+</vector>

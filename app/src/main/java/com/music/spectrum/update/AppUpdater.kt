@@ -1,0 +1,345 @@
+package com.music.spectrum.update
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.content.FileProvider
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+
+/** 云端版本信息（对应 COS 上的 music-spectrum/version.json） */
+data class UpdateInfo(
+    val versionCode: Long,
+    val versionName: String,
+    val apkUrl: String,
+    val notes: String,
+    val force: Boolean,
+    /** 重要版本：文案加重“强烈建议更新”，但仍然允许用户跳过 */
+    val major: Boolean = false,
+)
+
+/** 更新弹窗所处的阶段；Hidden 时不弹窗 */
+sealed interface UpdatePhase {
+    data object Hidden : UpdatePhase
+    data class Available(val info: UpdateInfo) : UpdatePhase
+    data class Downloading(
+        val info: UpdateInfo,
+        val percent: Int,
+        /** 已下载字节数 */
+        val doneBytes: Long = 0L,
+        /** 安装包总字节数；服务器没给长度时为 0 */
+        val totalBytes: Long = 0L,
+    ) : UpdatePhase
+    data class Ready(val info: UpdateInfo, val file: File) : UpdatePhase
+    data class Failed(val info: UpdateInfo?, val message: String) : UpdatePhase
+}
+
+/**
+ * 应用内更新：COS 静态 version.json + 应用私有目录下载 + FileProvider 拉起系统安装器。
+ * 单例 + Compose State，任何界面都能观察；不内置任何上传/写密钥。
+ */
+object AppUpdater {
+
+    // 公有读桶，music-spectrum/ 前缀与流光素材隔离
+    private const val VERSION_URL =
+        "https://oled-clock-media-1567795587.cos.ap-guangzhou.myqcloud.com/music-spectrum/version.json"
+    private const val CONNECT_TIMEOUT_MS = 15_000
+    private const val READ_TIMEOUT_MS = 30_000
+
+    // 每日一次提醒的控制位：只记“最后提醒日期”，换一天就重新提醒
+    private const val PROMPT_PREFS = "update_prompt"
+    private const val KEY_LAST_PROMPT_DATE = "last_prompt_date"
+
+    private var lastCheckDay: String? = null
+
+    // 重大版本主动提醒：本次运行里已经主动弹过 / 上次主动弹的时间，避免反复打扰
+    private var majorPromptedInSession = false
+    private var lastMajorRemindAt = 0L
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    /** 弹窗阶段（仅手动检查 / 下载流程会改变；启动静默检测不直接弹窗） */
+    var phase by mutableStateOf<UpdatePhase>(UpdatePhase.Hidden)
+        private set
+
+    /** 最近一次查到的新版本，供设置页显示“发现新版本” */
+    var latest by mutableStateOf<UpdateInfo?>(null)
+        private set
+
+    /** 设置行“检查中”状态 */
+    var checking by mutableStateOf(false)
+        private set
+
+    /** 一次性轻提示（已是最新 / 网络错误 / 授权引导），UI 消费后置空 */
+    var toast by mutableStateOf<String?>(null)
+        private set
+
+    fun consumeToast() { toast = null }
+
+    private fun todayKey(): String =
+        java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.CHINA).format(java.util.Date())
+
+    /** 今天是否还没提醒过（每天最多弹一次） */
+    private fun shouldPromptToday(context: Context): Boolean =
+        context.getSharedPreferences(PROMPT_PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_LAST_PROMPT_DATE, null) != todayKey()
+
+    private fun markPromptedToday(context: Context) {
+        context.getSharedPreferences(PROMPT_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_LAST_PROMPT_DATE, todayKey())
+            .apply()
+    }
+
+    /** 跨天回到前台时补一次检查：App 常挂后台也能“明天接着提醒” */
+    fun checkIfNewDay(context: Context) {
+        val today = todayKey()
+        if (lastCheckDay == today) return
+        check(context, manual = false)
+    }
+
+    /**
+     * 回到前台时用：如果还没更新的版本是“重要版本”，就再主动提醒一次。
+     * 隔 6 小时才再提醒，防止切出去切回来就被弹一次。
+     */
+    fun remindMajorOnResume(context: Context) {
+        val info = latest ?: return
+        if (!info.major) return
+        if (phase != UpdatePhase.Hidden) return
+        val now = System.currentTimeMillis()
+        if (now - lastMajorRemindAt < 6 * 60 * 60 * 1000L) return
+        lastMajorRemindAt = now
+        majorPromptedInSession = true
+        phase = UpdatePhase.Available(info)
+    }
+
+    fun currentVersionCode(context: Context): Long =
+        context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
+
+    fun currentVersionName(context: Context): String =
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+
+    /** 关闭弹窗；下载中不允许直接关掉，避免状态与文件不一致 */
+    fun dismiss() {
+        if (phase !is UpdatePhase.Downloading) phase = UpdatePhase.Hidden
+    }
+
+    /** “以后再说”：关掉弹窗并记下今天已提醒（同一天不再自动弹，明天照常提醒） */
+    fun snoozeToday(context: Context) {
+        markPromptedToday(context.applicationContext)
+        dismiss()
+    }
+
+    /**
+     * 检查更新。
+     * @param manual true=用户在设置里点击：显示检查态、无新版/失败都给反馈并弹更新窗；
+     *               false=启动静默：只有查到新版才更新 [latest]，其余无声。
+     */
+    fun check(context: Context, manual: Boolean) {
+        if (checking) return
+        val app = context.applicationContext
+        checking = true
+        lastCheckDay = todayKey()
+        if (manual) toast = "正在检查更新…"
+        scope.launch {
+            try {
+                // 时间戳绕开中间缓存，保证覆盖 version.json 后能立刻读到
+                val body = httpGetString("$VERSION_URL?ts=${System.currentTimeMillis()}")
+                val o = JSONObject(body)
+                val serverMajor = o.optBoolean("majorUpdate", false)
+                val base = UpdateInfo(
+                    versionCode = o.getLong("versionCode"),
+                    versionName = o.optString("versionName", ""),
+                    apkUrl = o.getString("apkUrl"),
+                    notes = o.optString("releaseNotes", "").trim(),
+                    force = o.optBoolean("forceUpdate", false),
+                )
+                val info = base.copy(major = serverMajor || isMajorJump(currentVersionName(app), base.versionName))
+                val current = currentVersionCode(app)
+                post {
+                    checking = false
+                    if (info.versionCode > current) {
+                        latest = info
+                        if (manual) {
+                            // 用户自己点的“检查更新”，不受每日一次限制
+                            phase = UpdatePhase.Available(info)
+                        } else if (info.major) {
+                            // 重大版本：不排“每日一次”的队，发现了就主动弹出来告诉用户
+                            // （同一会话只主动弹一次，用户点了“暂不更新”就本次运行不再弹）
+                            if (!majorPromptedInSession) {
+                                majorPromptedInSession = true
+                                lastMajorRemindAt = System.currentTimeMillis()
+                                phase = UpdatePhase.Available(info)
+                            }
+                        } else if (shouldPromptToday(app)) {
+                            // 普通版本：每天首次打开才打扰一次；用户点了按钮后才会记下当天已提醒
+                            phase = UpdatePhase.Available(info)
+                        }
+                    } else if (manual) {
+                        toast = "已是最新版本（v${currentVersionName(app)}）"
+                    }
+                }
+            } catch (e: Exception) {
+                post {
+                    checking = false
+                    if (manual) {
+                        toast = "检查更新失败：${e.message ?: "网络异常"}"
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * 重要版本判定：优先看云端 majorUpdate 字段；没写时按版本号推断
+     * （主版本或次版本变了，如 2.7.x → 2.8.x / 3.x，就算重要版本）。
+     */
+    private fun isMajorJump(currentName: String, newName: String): Boolean {
+        fun segs(v: String) = v.trim().removePrefix("v").removePrefix("V")
+            .split(".")
+            .mapNotNull { it.toIntOrNull() }
+        val a = segs(currentName)
+        val b = segs(newName)
+        if (a.size < 2 || b.size < 2) return false
+        return b[0] != a[0] || b[1] != a[1]
+    }
+
+    /** 下载 APK 到 files/updates（无需存储权限），带进度 */
+    fun download(context: Context, info: UpdateInfo) {
+        val app = context.applicationContext
+        markPromptedToday(app)
+        phase = UpdatePhase.Downloading(info, 0)
+        scope.launch {
+            var tmpFile: File? = null
+            try {
+                val dir = File(app.filesDir, "updates").apply { mkdirs() }
+                val target = File(dir, "update-${info.versionCode}.apk")
+                if (target.exists() && target.length() > 1_000_000L) {
+                    post { phase = UpdatePhase.Ready(info, target) }
+                    return@launch
+                }
+                tmpFile = File(dir, "update-${info.versionCode}.apk.tmp")
+                if (tmpFile.exists()) tmpFile.delete()
+
+                val conn = (URL(info.apkUrl).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = CONNECT_TIMEOUT_MS
+                    readTimeout = READ_TIMEOUT_MS
+                    instanceFollowRedirects = true
+                }
+                conn.connect()
+                if (conn.responseCode != HttpURLConnection.HTTP_OK) {
+                    throw RuntimeException("服务器返回 ${conn.responseCode}")
+                }
+                val total = conn.contentLengthLong
+                if (total > 0) {
+                    post { phase = UpdatePhase.Downloading(info, 0, 0L, total) }
+                }
+                var done = 0L
+                var lastPercent = -1
+                var lastPostedBytes = 0L
+                conn.inputStream.use { input ->
+                    tmpFile.outputStream().use { out ->
+                        val buf = ByteArray(64 * 1024)
+                        while (true) {
+                            val read = input.read(buf)
+                            if (read <= 0) break
+                            out.write(buf, 0, read)
+                            done += read
+                            val percent = if (total > 0) {
+                                (done * 100 / total).toInt().coerceIn(0, 99)
+                            } else {
+                                0
+                            }
+                            // 每 256KB 或百分比变化都刷新一次，MB 数字能实时往上走
+                            if (percent != lastPercent || done - lastPostedBytes >= 256 * 1024) {
+                                lastPercent = percent
+                                lastPostedBytes = done
+                                val doneSnapshot = done
+                                val totalSnapshot = if (total > 0) total else 0L
+                                post { phase = UpdatePhase.Downloading(info, percent, doneSnapshot, totalSnapshot) }
+                            }
+                        }
+                        out.flush()
+                    }
+                }
+                if (target.exists()) target.delete()
+                if (!tmpFile.renameTo(target)) {
+                    tmpFile.copyTo(target, overwrite = true)
+                    tmpFile.delete()
+                }
+                post { phase = UpdatePhase.Ready(info, target) }
+            } catch (e: Exception) {
+                tmpFile?.delete()
+                post {
+                    phase = UpdatePhase.Failed(
+                        info,
+                        "下载失败：${e.message ?: "网络异常"}",
+                    )
+                }
+            }
+        }
+    }
+
+    /** 调起系统安装器；Android 8+ 未授权“安装未知应用”时先跳设置 */
+    fun install(context: Context, file: File) {
+        val app = context.applicationContext
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            !app.packageManager.canRequestPackageInstalls()
+        ) {
+            val intent = Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:${app.packageName}"),
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            app.startActivity(intent)
+            toast = "请先允许“安装未知应用”，返回后再点一次安装"
+            return
+        }
+        val uri = FileProvider.getUriForFile(
+            app,
+            "${app.packageName}.fileprovider",
+            file,
+        )
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_ACTIVITY_NEW_TASK,
+            )
+        }
+        app.startActivity(intent)
+    }
+
+    private fun httpGetString(urlStr: String): String {
+        val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+            connectTimeout = CONNECT_TIMEOUT_MS
+            readTimeout = READ_TIMEOUT_MS
+            requestMethod = "GET"
+            setRequestProperty("Cache-Control", "no-cache")
+        }
+        try {
+            val stream = if (conn.responseCode in 200..299) conn.inputStream
+            else throw RuntimeException("HTTP ${conn.responseCode}")
+            return stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun post(action: () -> Unit) {
+        mainHandler.post(action)
+    }
+}

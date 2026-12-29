@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <files-path
+        name="diagnostic_logs"
+        path="logs/" />
+    <!-- 应用内更新下载的 APK（应用私有 files/updates 目录，无需存储权限） -->
+    <files-path
+        name="app_updates"
+        path="updates/" />
+</paths>

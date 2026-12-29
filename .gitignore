@@ -1,0 +1,27 @@
+# 构建产物
+build/
+*/build/
+.gradle/
+.kotlin/
+.cxx/
+*.apk
+*.aab
+*.aar
+*.idsig
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.hprof
+
+# 本机配置与签名（绝不入库）
+local.properties
+key.properties
+*.jks
+*.keystore
+signing.properties
+
+# 系统垃圾
+.DS_Store
+Thumbs.db
