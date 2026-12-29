@@ -53,7 +53,12 @@ fun StageModeGrid(
     selected: StageLightMode,
     onSelect: (StageLightMode) -> Unit,
     modifier: Modifier = Modifier,
+    /** 自定义模式下已经点亮的叠加层（存枚举名） */
+    customLayers: Set<String> = emptySet(),
 ) {
+    /** 自定义模式下，单个图标算不算“亮着” */
+    fun isOn(mode: StageLightMode): Boolean =
+        if (selected == StageLightMode.CUSTOM) customLayers.contains(mode.name) else mode == selected
     val scenes = StageLightMode.entries.filter { it != StageLightMode.OFF }
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(7.dp)) {
         scenes.chunked(3).forEach { row ->
@@ -64,7 +69,7 @@ fun StageModeGrid(
                 row.forEach { mode ->
                     StageModeCell(
                         mode = mode,
-                        selected = mode == selected,
+                        selected = isOn(mode),
                         modifier = Modifier.weight(1f),
                     ) { onSelect(mode) }
                 }

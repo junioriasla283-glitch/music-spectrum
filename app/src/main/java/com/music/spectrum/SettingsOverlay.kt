@@ -443,51 +443,64 @@ when (selectedTab) {
                                             fontWeight = FontWeight.SemiBold,
                                         )
                                         Spacer(Modifier.height(7.dp))
-                                        // 固定 3 列等宽网格，12 个场景各占一格，“关闭”单独通栏
+                                        // 固定 3 列等宽网格，12 个场景各占一格，“关闭”单独通栏。
+                                        // 自定义模式下，这里同时就是叠加层选择器：点谁开谁、再点关掉，
+                                        // 不再在下面多铺一层“自由叠加”按钮。
+                                        val customSet = settings.stageLightCustomLayers
+                                            .split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
                                         StageModeGrid(
                                             selected = settings.stageLightMode,
+                                            customLayers = customSet,
                                             onSelect = { mode ->
-                                                onUpdate(settings.copy(stageLightMode = mode))
+                                                val layerModes = setOf(
+                                                    StageLightMode.SPOTLIGHT,
+                                                    StageLightMode.LASER,
+                                                    StageLightMode.FOG_WASH,
+                                                    StageLightMode.BOKEH,
+                                                    StageLightMode.AURORA_CLOUD,
+                                                    StageLightMode.FIREFLY,
+                                                    StageLightMode.LIQUID_WAVE,
+                                                    StageLightMode.SMOKE_JET,
+                                                )
+                                                if (settings.stageLightMode == StageLightMode.CUSTOM &&
+                                                    mode in layerModes
+                                                ) {
+                                                    val next = customSet.toMutableSet()
+                                                    if (!next.add(mode.name)) next.remove(mode.name)
+                                                    // 至少留一层，点掉最后一层时保持不动
+                                                    if (next.isNotEmpty()) {
+                                                        onUpdate(
+                                                            settings.copy(
+                                                                stageLightCustomLayers = next.joinToString(","),
+                                                            ),
+                                                        )
+                                                    }
+                                                } else if (mode == StageLightMode.CUSTOM &&
+                                                    settings.stageLightMode in layerModes &&
+                                                    settings.stageLightMode !in customSet.map { StageLightMode.valueOf(it) }
+                                                ) {
+                                                    // 从单档切到自定义时，把原来正亮着的那层带上，
+                                                    // 免得一切过去画面突然换了个样
+                                                    onUpdate(
+                                                        settings.copy(
+                                                            stageLightMode = StageLightMode.CUSTOM,
+                                                            stageLightCustomLayers = (customSet + settings.stageLightMode.name)
+                                                                .joinToString(","),
+                                                        ),
+                                                    )
+                                                } else {
+                                                    onUpdate(settings.copy(stageLightMode = mode))
+                                                }
                                             },
                                         )
                                         if (settings.stageLightMode == StageLightMode.CUSTOM) {
-                                            val selectedLayers = settings.stageLightCustomLayers
-                                                .split(",")
-                                                .map { it.trim() }
-                                                .filter { it.isNotEmpty() }
-                                                .toSet()
-                                            val layerOptions = listOf(
-                                                "SPOTLIGHT" to "追光束",
-                                                "LASER" to "激光",
-                                                "FOG_WASH" to "雾光",
-                                                "BOKEH" to "散景",
-                                                "AURORA_CLOUD" to "极光流云",
-                                                "FIREFLY" to "星尘流萤",
-                                                "LIQUID_WAVE" to "液态波纹",
-                                                "SMOKE_JET" to "气柱喷雾",
-                                            )
+                                            Spacer(Modifier.height(6.dp))
                                             Text(
-                                                text = "自由叠加（已选 ${selectedLayers.size} 层）",
+                                                text = "自定义：点上面任意图标叠加或取消，可多选（已选 ${customSet.size} 层）",
                                                 color = Color(0xB8DDF6FF),
                                                 fontSize = 11.sp,
+                                                lineHeight = 16.sp,
                                             )
-                                            FlowRow(
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                                            ) {
-                                                layerOptions.forEach { (key, label) ->
-                                                    val isOn = key in selectedLayers
-                                                    SelectPill(
-                                                        text = label,
-                                                        selected = isOn,
-                                                        onClick = {
-                                                            val next = selectedLayers.toMutableSet()
-                                                            if (isOn) next.remove(key) else next.add(key)
-                                                            onUpdate(settings.copy(stageLightCustomLayers = next.joinToString(",")))
-                                                        },
-                                                    )
-                                                }
-                                            }
                                         }
                                         if (settings.stageLightMode != StageLightMode.OFF) {
                                             SettingSliderRow(
