@@ -764,7 +764,7 @@ when (selectedTab) {
                                         HorizontalDivider(color = SubtleDivider, thickness = 0.6.dp)
                                         DiagnosticActionRow(
                                             label = "隐私政策",
-                                            hint = "v1",
+                                            hint = PrivacyConsent.POLICY_VERSION,
                                             onClick = { infoPage = InfoPage.PRIVACY },
                                         )
                                         HorizontalDivider(color = SubtleDivider, thickness = 0.6.dp)
@@ -772,6 +772,12 @@ when (selectedTab) {
                                             label = "用户协议",
                                             hint = "查看",
                                             onClick = { infoPage = InfoPage.TERMS },
+                                        )
+                                        HorizontalDivider(color = SubtleDivider, thickness = 0.6.dp)
+                                        DiagnosticActionRow(
+                                            label = "免责声明",
+                                            hint = "建议阅读",
+                                            onClick = { infoPage = InfoPage.DISCLAIMER },
                                         )
                                         HorizontalDivider(color = SubtleDivider, thickness = 0.6.dp)
                                         DiagnosticActionRow(

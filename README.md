@@ -3,20 +3,20 @@
 **把一块 Android 手机/平板横过来，变成一块纯黑底的实时音乐频谱灯。**
 **Turn an Android phone or tablet into a pure-black real-time music spectrum display.**
 
-[中文](#中文说明) · [English](#english) · [截图 / Screenshots](#截图--screenshots) · [下载 / Download](#下载安装--download) · [自己编译 / Build](#自己编译--build-from-source)
+[中文](#中文说明) · [English](#english) · [截图 / Screenshots](#截图--screenshots) · [下载 / Download](#下载安装--download) · [免责声明 / Disclaimer](#免责声明--disclaimer) · [自己编译 / Build](#自己编译--build-from-source)
 
 ![license](https://img.shields.io/badge/license-MIT-blue)
 ![platform](https://img.shields.io/badge/Android-10%2B%20(API%2029)-brightgreen)
 ![kotlin](https://img.shields.io/badge/Kotlin-2.0-7f52ff)
 ![compose](https://img.shields.io/badge/Jetpack%20Compose-Canvas-4285f4)
-![version](https://img.shields.io/badge/latest-v2.9.14-orange)
+![version](https://img.shields.io/badge/latest-v2.9.15-orange)
 
 纯 Kotlin + Jetpack Compose Canvas 手写，只做 2D 平面频谱，不依赖任何第三方可视化库：音频自己采、FFT 自己算、每一帧自己画。
 Written from scratch in Kotlin + Jetpack Compose Canvas — 2D only, no third-party visualizer library. Audio capture, FFT and every frame are implemented by hand.
 
-> **📱 [点这里直接下载最新版 APK](https://github.com/junioriasla283-glitch/music-spectrum/releases/download/latest-apk/music-spectrum-latest.apk)**　v2.9.14 · 24 MB · Android 10 以上 · 免费、无广告、不用注册
+> **📱 [点这里直接下载最新版 APK](https://github.com/junioriasla283-glitch/music-spectrum/releases/download/latest-apk/music-spectrum-latest.apk)**　v2.9.15 · 24 MB · Android 10 以上 · 免费、无广告、不用注册
 >
-> **📱 [Download the latest APK](https://github.com/junioriasla283-glitch/music-spectrum/releases/download/latest-apk/music-spectrum-latest.apk)**　v2.9.14 · 24 MB · Android 10+ · free, no ads, no sign-up
+> **📱 [Download the latest APK](https://github.com/junioriasla283-glitch/music-spectrum/releases/download/latest-apk/music-spectrum-latest.apk)**　v2.9.15 · 24 MB · Android 10+ · free, no ads, no sign-up
 
 ## 截图 / Screenshots
 
@@ -184,6 +184,15 @@ No accounts, no ads, no analytics or profiling SDKs, no location or contacts acc
 There are only three outbound calls, all switchable in settings: crash text logs (manual or on error), update checks, and one anonymous install ping on the first launch of a new version (version number and time only — no device ID, model or audio data).
 
 ---
+
+
+## 免责声明 / Disclaimer
+
+**本应用仅是可个人欣赏的娱乐可视化工具，不是测量仪器、医疗设备、安防或工业控制设备，画面不可用于任何专业判断。** 不提供任何音乐内容、不破解版权保护；你播放或选择的音频由你自行保证来源合法，营业场所播放需自行取得授权。音频仅在本机内存中实时分析，不录音、不上传；严禁用于偷录、窃听、侵犯他人隐私。应用按「现状」提供，不承诺无中断或绝对准确，责任限额为零（本应用免费）；快速闪烁画面可能影响光敏感人群，驾车或操作机械时请勿观看。本应用适用中华人民共和国大陆地区法律，以简体中文文本为准。
+
+完整条文见 **[DISCLAIMER.md](DISCLAIMER.md)**（与应用内「设置 — 关于与法律 — 免责声明」同一份文本）。
+
+*This app is a hobby-grade entertainment visualizer only — not a measuring, medical or safety device. It ships no audio content and bypasses no DRM; you are responsible for the legality of what you play. Audio is analyzed in memory only, never recorded or uploaded. Never use it to record, eavesdrop or surveil others. Provided "as is" with no warranty; liability limited to what you paid (zero). Rapid flashing may affect photosensitive users. Chinese text prevails.*
 
 ## 下载安装 / Download
 

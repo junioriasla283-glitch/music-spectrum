@@ -179,6 +179,16 @@ fun PrivacyConsentDialog(
                                 .clickable { onShowDoc(InfoPage.TERMS) }
                                 .padding(vertical = 2.dp),
                         )
+                        Spacer(Modifier.width(18.dp))
+                        Text(
+                            "《免责声明》",
+                            color = ConsentAccent,
+                            fontSize = 13.sp,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { onShowDoc(InfoPage.DISCLAIMER) }
+                                .padding(vertical = 2.dp),
+                        )
                     }
                     Spacer(Modifier.height(8.dp))
                     ConsentParagraph(
