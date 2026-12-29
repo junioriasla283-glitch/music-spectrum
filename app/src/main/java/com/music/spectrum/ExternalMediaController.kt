@@ -163,6 +163,40 @@ object ExternalMediaController {
         }
     }
 
+    /** 拖动进度并返回失败原因（用于提示用户到底卡在哪一步）。 */
+    fun seekToDetailed(context: Context, positionMs: Long, onDone: (Boolean, String) -> Unit) {
+        val appCtx = context.applicationContext
+        executor.execute {
+            if (!hasNotificationAccess(appCtx)) {
+                onDone(false, "没开「通知使用权」，读不到其他播放器的进度，去设置里授权后再滑")
+                return@execute
+            }
+            val controller = pickBestController(appCtx)
+            if (controller == null) {
+                onDone(false, "没找到正在播放的播放器，可能它已经停了或退出了")
+                return@execute
+            }
+            val pkg = controller.packageName ?: ""
+            val label = appLabel(appCtx, pkg)
+            try {
+                controller.transportControls.seekTo(positionMs.coerceAtLeast(0L))
+                onDone(true, "")
+            } catch (e: Exception) {
+                onDone(false, "$label 没开放进度控制（不少在线音乐和视频 App 会锁掉），可以用上下滑切歌")
+            }
+        }
+    }
+
+    private fun appLabel(context: Context, pkg: String): String {
+        if (pkg.isEmpty()) return "当前播放器"
+        return try {
+            val pm = context.packageManager
+            pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+        } catch (_: Exception) {
+            "当前播放器"
+        }
+    }
+
     fun getCurrentTrackInfo(context: Context): Pair<String, String>? {
         val controller = pickBestController(context.applicationContext) ?: return null
         return try {

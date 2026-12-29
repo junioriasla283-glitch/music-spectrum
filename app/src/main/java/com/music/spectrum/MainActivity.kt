@@ -55,6 +55,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -90,6 +91,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -421,7 +424,7 @@ private fun MusicSpectrumApp(activity: Activity, isInPip: Boolean = false) {
 
     fun showNotice(text: String, direction: Int = 0) {
         hudVisible = false
-        modeBadgeText = if (text.length > 18) text.take(17) + "…" else text
+        modeBadgeText = text
         modeBadgeDir = direction
         modeBadgeVisible = true
         modeBadgeNonce += 1L
@@ -1019,7 +1022,9 @@ private fun MusicSpectrumApp(activity: Activity, isInPip: Boolean = false) {
     // 模式切换提示短暂显示
     LaunchedEffect(modeBadgeNonce) {
         if (modeBadgeNonce > 0L) {
-            delay(1200L)
+            // 短提示 1.2 秒；长提示按字数延长，最多 4.5 秒，保证读完
+            val extra = ((modeBadgeText.length - 12).coerceAtLeast(0) * 90L).coerceAtMost(3300L)
+            delay(1200L + extra)
             modeBadgeVisible = false
         }
     }
@@ -1497,9 +1502,9 @@ private fun MusicSpectrumApp(activity: Activity, isInPip: Boolean = false) {
                                                     } else {
                                                         MusicLibrary.formatDuration(target)
                                                     }
-                                                    ExternalMediaController.seekTo(context, target) { ok ->
+                                                    ExternalMediaController.seekToDetailed(context, target) { ok, reason ->
                                                         uiScope.launch {
-                                                            if (ok) showNotice("进度 $label") else showNotice("这个播放器不支持拖动进度，可以用上下滑切歌")
+                                                            if (ok) showNotice("进度 $label") else showNotice(reason)
                                                         }
                                                     }
                                                 } else {
@@ -1509,7 +1514,9 @@ private fun MusicSpectrumApp(activity: Activity, isInPip: Boolean = false) {
                                                 val dur = audioController.localDurationMs()
                                                 val seekSlop = 24.dp.toPx()
                                                 dragPreviewOffset = 0f
-                                                if (dur > 0L && abs(totalDx) >= seekSlop) {
+                                                if (dur <= 0L) {
+                                                    showNotice("这首歌还没读到时长，暂时拖不了进度；等它播起来或换一首再试")
+                                                } else if (abs(totalDx) >= seekSlop) {
                                                     val frac = (seekBaseFrac + totalDx / (size.width * 0.75f))
                                                         .coerceIn(0f, 1f)
                                                     val target = (dur * frac).toLong()
@@ -1869,11 +1876,16 @@ private fun MusicSpectrumApp(activity: Activity, isInPip: Boolean = false) {
                 color = Color(0xE6C8F6FF),
                 fontSize = if (isTablet) 14.sp else 13.sp,
                 fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                lineHeight = if (isTablet) 20.sp else 18.sp,
                 modifier = Modifier
+                    .widthIn(max = LocalConfiguration.current.screenWidthDp.dp * 0.86f)
                     .clip(RoundedCornerShape(16.dp))
                     .background(Color(0x66101822))
                     .border(0.8.dp, Color(0x389BE8FF), RoundedCornerShape(16.dp))
-                    .padding(horizontal = 14.dp, vertical = 5.dp),
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
             )
         }
 

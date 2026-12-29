@@ -100,7 +100,7 @@ fun OnboardingGuide(onClose: (dontShowAgain: Boolean) -> Unit) {
             Text(
                 text = when (page) {
                     0 -> "常用的东西都在屏幕边缘和底部那一栏"
-                    1 -> "不用找按钮，记住这几个滑动就行"
+                    1 -> "滑哪儿、滑出什么效果，这里说清楚"
                     2 -> "没声音不一定是坏了，多半是音源没选对"
                     else -> "底部胶囊和设置里都能换，即时生效"
                 },
@@ -260,11 +260,12 @@ private fun PageGestures() {
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(1.dp),
     ) {
-        GuideRow("↔", "屏幕中间左右横滑", "切换频谱效果")
-        GuideRow("↕", "屏幕中间上下滑", "上一首 / 下一首（系统音频、本地音乐生效）")
+        GuideRow("↔", "屏幕中间左右横滑", "正在放本地音乐或系统音频时＝拖这首歌的进度；麦克风或还没选音源时＝换频谱效果")
+        GuideRow("↕", "屏幕中间上下滑", "上一首 / 下一首（只对正在用的音源生效：本地音乐、系统音频）")
         GuideRow("☀", "贴左边缘上下滑", "调亮度；区域已放宽，明显竖着划才触发", Color(0xFF7FE9FF))
         GuideRow("🔊", "贴右边缘上下滑", "调音量；横着划不会误触", Color(0xFFFF9E96))
         GuideRow("●", "单击 / 双击 / 长按", "单击收起按钮，双击播放暂停，长按打开设置")
+        GuideRow("🎛️", "想稳一点就点底栏", "底栏「效果」胶囊换样式、「配色」换颜色，两侧 ‹ › 也能切，不用记手势")
     }
 }
 
@@ -277,8 +278,8 @@ private fun PageSources() {
     ) {
         SourceCard(
             icon = "♪",
-            title = "选择音乐",
-            desc = "播放手机里的歌，频谱跟着这首走，最省电。",
+            title = "本地音乐",
+            desc = "播放手机里的歌，频谱跟着这首走，最省电；列表可搜索、可上下滑选歌。",
             highlight = false,
             modifier = Modifier.weight(1f),
         )
@@ -313,14 +314,14 @@ private fun PageStyles() {
             SourceCard(
                 icon = "✨",
                 title = "效果",
-                desc = "底部点「效果」胶囊，或直接在屏幕中间左右横滑，多种频谱样式随手换。",
+                desc = "底部点「效果」胶囊换样式；麦克风或没选音源时，屏幕中间左右横滑也能换。",
                 highlight = true,
                 modifier = Modifier.weight(1f),
             )
         }
         Spacer(Modifier.height(14.dp))
         Text(
-            text = "小提示：底部胶囊两侧的 ‹ › 箭头也能切换；更细的灵敏度、光效和舞台灯在「设置 → 效果」里调。",
+            text = "小提示：底部胶囊两侧的 ‹ › 箭头也能切换；更细的灵敏度、光效和舞台灯在「设置 → 效果」里调。\n使用前请阅读《用户协议》《隐私政策》《免责声明》，随时可在「设置 → 关于与法律」查看。",
             color = Color(0x99FFFFFF),
             fontSize = 13.sp,
         )
