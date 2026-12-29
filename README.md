@@ -3,7 +3,7 @@
 **把一块 Android 手机/平板横过来，变成一块纯黑底的实时音乐频谱灯。**
 **Turn an Android phone or tablet into a pure-black real-time music spectrum display.**
 
-[中文](#中文说明) · [English](#english) · [下载 / Download](#下载安装--download) · [自己编译 / Build](#自己编译--build-from-source)
+[中文](#中文说明) · [English](#english) · [截图 / Screenshots](#截图--screenshots) · [下载 / Download](#下载安装--download) · [自己编译 / Build](#自己编译--build-from-source)
 
 ![license](https://img.shields.io/badge/license-MIT-blue)
 ![platform](https://img.shields.io/badge/Android-10%2B%20(API%2029)-brightgreen)
@@ -13,6 +13,29 @@
 
 纯 Kotlin + Jetpack Compose Canvas 手写，只做 2D 平面频谱，不依赖任何第三方可视化库：音频自己采、FFT 自己算、每一帧自己画。
 Written from scratch in Kotlin + Jetpack Compose Canvas — 2D only, no third-party visualizer library. Audio capture, FFT and every frame are implemented by hand.
+
+## 截图 / Screenshots
+
+真机横屏截图（v2.9.13）。点图可看原尺寸。 / Real device screenshots, landscape (v2.9.13). Click for full size.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/01-main-starfall.webp" alt="主界面 · 星雨流光"><br><sub>主界面：星雨流光 + 底部控制栏 / Main screen: Starfall flow with the control bar</sub></td>
+    <td width="50%"><img src="docs/screenshots/02-style-firewall.webp" alt="融合火墙"><br><sub>融合火墙：多层火焰幕墙 / Fusion fire wall</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/03-style-led.webp" alt="经典 LED 阶梯"><br><sub>经典 LED 阶梯：分层颗粒 + 顶点白线 / Classic LED ladder</sub></td>
+    <td width="50%"><img src="docs/screenshots/04-style-bars.webp" alt="圆角柱状"><br><sub>圆角柱状：均衡器柱 + 峰值保持 / Rounded bars with peak hold</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/05-settings-style.webp" alt="设置 · 效果"><br><sub>设置：9 种样式一键切换 / Settings: nine styles</sub></td>
+    <td width="50%"><img src="docs/screenshots/06-settings-system.webp" alt="设置 · 系统"><br><sub>设置：快捷工具与睡眠定时 / Settings: tools &amp; sleep timer</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/07-settings-sound.webp" alt="设置 · 声音"><br><sub>设置：自动增益与灵敏度 / Settings: AGC &amp; sensitivity</sub></td>
+    <td width="50%">&nbsp;</td>
+  </tr>
+</table>
 
 ---
 
