@@ -271,6 +271,7 @@ data class SpectrumSettings(
     val autoHideDelaySec: Int = 3,             // 2 ~ 10 秒
     val keepScreenOn: Boolean = true,
     val colorTone: ColorTone = ColorTone.STANDARD,
+    val updateStatsEnabled: Boolean = true,   // 更新安装统计（匿名，仅版本号+时间）
 )
 
 /**
@@ -352,6 +353,7 @@ class SettingsRepository(context: Context) {
             autoHideDelaySec = prefs.getInt(KEY_AUTO_HIDE_SEC, 3).coerceIn(2, 10),
             keepScreenOn = prefs.getBoolean(KEY_KEEP_SCREEN_ON, true),
             colorTone = loadedTone,
+            updateStatsEnabled = prefs.getBoolean(KEY_UPDATE_STATS, true),
         )
     }
 
@@ -396,6 +398,7 @@ class SettingsRepository(context: Context) {
             .putBoolean(KEY_TOUCH_LOCK, settings.touchLockEnabled)
             .putInt(KEY_AUTO_HIDE_SEC, settings.autoHideDelaySec)
             .putBoolean(KEY_KEEP_SCREEN_ON, settings.keepScreenOn)
+            .putBoolean(KEY_UPDATE_STATS, settings.updateStatsEnabled)
             .putString(KEY_COLOR_TONE, settings.colorTone.name)
             .apply()
     }
@@ -404,6 +407,7 @@ class SettingsRepository(context: Context) {
         private const val PREF_NAME = "music_spectrum_settings"
         private const val KEY_STYLE = "style"
         private const val KEY_THEME = "rgb_theme"
+        private const val KEY_UPDATE_STATS = "update_stats_enabled"
         private const val KEY_RGB_FLOW = "rgb_flow_enabled"
         private const val KEY_RGB_SPEED = "rgb_flow_speed"
         private const val KEY_CUSTOM_HUE_START = "custom_hue_start"

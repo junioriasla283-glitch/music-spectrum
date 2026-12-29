@@ -53,8 +53,8 @@ private val InfoDivider = Color(0x26B8ECFF)
 private val InfoPanel = Color(0xF20B141C)
 
 private const val CONTACT_EMAIL = "1531158512@qq.com"
-private const val LEGAL_UPDATED = "2026-12-27"
-private const val PRIVACY_VERSION = "v1"
+private const val LEGAL_UPDATED = "2026-12-29"
+private const val PRIVACY_VERSION = "v2"
 
 private data class LegalSection(
     val h: String,
@@ -375,6 +375,7 @@ private object MusicLegal {
                 paragraphs = listOf(
                     "本应用提供应用内更新。启动后会静默请求一次版本清单（托管于腾讯云 COS）；发现新版本时，安装包通过 Gitee（gitee.com）下载。上述请求会向服务方暴露你的网络 IP、请求时间和应用版本号，不涉及你的位置、账号或音频内容。",
                     "安装包下载完成并经系统安装器校验后，是否安装由你本人决定；本应用不会在后台静默安装任何程序。",
+                    "新版本第一次启动时，会向同一独立日志桶上报一条匿名更新统计，内容仅含版本号、版本名、上一版本号与上报时间，用于判断更新是否真正送达；不含设备标识、账号、机型，也不含任何音频或文件信息。你可在“设置—系统—更新使用统计”关闭；关闭后不再上报。",
                 ),
             ),
             LegalSection(
@@ -407,7 +408,7 @@ private object MusicLegal {
             LegalSection(
                 h = "八、你的选择",
                 paragraphs = listOf(
-                    "你可以拒绝麦克风、系统录屏、通知监听或通知权限；拒绝后对应的音源捕获或播放控制不可用，但本地音频文件可视化等不依赖该权限的功能仍可使用。你可以在“诊断与帮助”中手动导出或上传日志，也可以不使用日志上报与应用更新。",
+                    "你可以拒绝麦克风、系统录屏、通知监听或通知权限；拒绝后对应的音源捕获或播放控制不可用，但本地音频文件可视化等不依赖该权限的功能仍可使用。你可以在“诊断与帮助”中手动导出或上传日志，可在“设置—系统—更新使用统计”关闭匿名安装统计，也可以不使用日志上报与应用更新。",
                 ),
             ),
             LegalSection(

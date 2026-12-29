@@ -42,7 +42,7 @@ import androidx.compose.ui.window.DialogProperties
  * 选择只保存在本机，撤回后回到未同意状态，不删除任何用户设置。
  */
 object PrivacyConsent {
-    const val POLICY_VERSION = "v1"
+    const val POLICY_VERSION = "v2"
 
     private const val PREFS_NAME = "privacy_prefs"
     private const val KEY_PREFIX = "privacy_consent_"
@@ -131,7 +131,7 @@ fun PrivacyConsentDialog(
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "更新日期：2026-12-27　版本：${PrivacyConsent.POLICY_VERSION}",
+                    "更新日期：2026-12-29　版本：${PrivacyConsent.POLICY_VERSION}",
                     color = ConsentSubText,
                     fontSize = 11.5.sp,
                 )
@@ -156,6 +156,7 @@ fun PrivacyConsentDialog(
                     ConsentBullet("麦克风、系统声音和你选择的本地音乐，只在本机实时分析成频谱画面，不录音、不保存、不上传音频。")
                     ConsentBullet("仅在你同意后，崩溃与错误文本日志才会自动上传到独立的腾讯云日志桶，用于排查闪退；你也可以随时在设置里手动导出或上传。")
                     ConsentBullet("同意后会在启动时静默检查一次新版本，安装包通过 Gitee 下载，是否安装由你决定。")
+                    ConsentBullet("新版本第一次启动时会上报一条匿名更新统计（仅版本号与时间，不含设备信息），用于判断更新是否送达；可在“设置—系统”随时关闭。")
                     ConsentBullet("本应用无账号、无广告、无统计画像 SDK，不申请定位、通讯录和存储全盘权限。")
                     Spacer(Modifier.height(10.dp))
                     Row {

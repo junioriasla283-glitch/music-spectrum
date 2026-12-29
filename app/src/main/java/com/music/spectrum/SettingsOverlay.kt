@@ -838,6 +838,18 @@ when (selectedTab) {
                                                 }
                                             },
                                         )
+                                        HorizontalDivider(color = SubtleDivider, thickness = 0.6.dp)
+                                        SettingSwitchRow(
+                                            label = "更新使用统计",
+                                            checked = settings.updateStatsEnabled,
+                                            onCheckedChange = { onUpdate(settings.copy(updateStatsEnabled = it)) },
+                                        )
+                                        Text(
+                                            text = "新版本第一次启动时上报一条匿名统计，只包含版本号与时间，不含设备信息、账号或音频内容。关掉即停止上报。",
+                                            color = Color(0x8FFFFFFF),
+                                            fontSize = 11.sp,
+                                            lineHeight = 16.sp,
+                                        )
                                     }
                                 }
 
