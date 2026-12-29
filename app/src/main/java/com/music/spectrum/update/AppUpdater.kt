@@ -58,6 +58,8 @@ sealed interface UpdatePhase {
         val doneBytes: Long = 0L,
         /** 安装包总字节数；服务器没给长度时为 0 */
         val totalBytes: Long = 0L,
+        /** 正在挑最快线路（还没有真实字节进门），界面显示“正在连接…” */
+        val picking: Boolean = false,
     ) : UpdatePhase
     data class Ready(val info: UpdateInfo, val file: File) : UpdatePhase
     data class Failed(val info: UpdateInfo?, val message: String) : UpdatePhase
@@ -109,6 +111,8 @@ object AppUpdater {
     // 每日一次提醒的控制位：只记“最后提醒日期”，换一天就重新提醒
     private const val PROMPT_PREFS = "update_prompt"
     private const val KEY_LAST_PROMPT_DATE = "last_prompt_date"
+    private const val KEY_BEST_URL = "best_download_url"
+    private const val KEY_BEST_URL_TS = "best_download_url_ts"
 
     private var lastCheckDay: String? = null
 
@@ -281,7 +285,8 @@ object AppUpdater {
     fun download(context: Context, info: UpdateInfo) {
         val app = context.applicationContext
         markPromptedToday(app)
-        phase = UpdatePhase.Downloading(info, 0)
+        // 点下去立刻给反馈，先显示“正在连接”，别让人盯着 0% 干等
+        phase = UpdatePhase.Downloading(info, 0, picking = true)
         scope.launch {
             val dir = File(app.filesDir, "updates").apply { mkdirs() }
             val target = File(dir, "update-${info.versionCode}.apk")
@@ -294,7 +299,9 @@ object AppUpdater {
                 listOf(info.apkUrlCos, info.apkUrl, info.apkUrlGitHub, info.apkUrlGitee)
                     .filter { it.isNotBlank() }
                     .distinct(),
+                app,
             )
+            post { phase = UpdatePhase.Downloading(info, 0, picking = true) }
             var lastError: Exception? = null
             try {
                 for (url in urls) {
@@ -306,6 +313,7 @@ object AppUpdater {
                             tmpFile.copyTo(target, overwrite = true)
                             tmpFile.delete()
                         }
+                        rememberLine(app, url)
                         post { phase = UpdatePhase.Ready(info, target) }
                         return@launch
                     } catch (e: Exception) {
@@ -327,39 +335,68 @@ object AppUpdater {
     }
 
     /**
-     * 先给每条线路量一下速度：各下最多 1MB、最多 1.2 秒，按实测速度从快到慢排。
-     * 这样国内会选腾讯云、海外会选 GitHub，谁快用谁，不靠猜 IP。
-     * 测速本身最多多花 1～4 秒，失败或没测到速度的线路排到最后当兜底。
+     * 选线路，目标是“点下去就动起来”：
+     * 1. 上次成功下载用过的线路直接沿用，完全跳过测速（常态就是 0 等待）；
+     * 2. 没有记忆时并行测速，各下最多 512KB、最多 900 毫秒，总耗时≈0.9 秒，
+     *    而不是以前一条一条串着测（4 条线最坏要 4 秒多）；
+     * 3. 失败或没测到速度的线路排最后当兜底。
      */
-    private fun rankBySpeed(urls: List<String>): List<String> {
+    private suspend fun rankBySpeed(urls: List<String>, app: android.content.Context): List<String> {
         if (urls.size <= 1) return urls
-        val scored = urls.map { url ->
-            val speed = try {
-                probeSpeed(url)
-            } catch (e: Exception) {
-                com.music.spectrum.diagnostics.AppLog.w("Updater", "测速失败：${e.message}")
-                -1.0
-            }
-            com.music.spectrum.diagnostics.AppLog.i("Updater", "测速 $speed B/s  ${url.take(60)}")
-            url to speed
+        val cached = cachedLine(app)
+        if (cached != null && urls.contains(cached)) {
+            com.music.spectrum.diagnostics.AppLog.i(
+                "Updater",
+                "沿用上次成功的线路，跳过测速 ${cached.take(56)}",
+            )
+            return listOf(cached) + urls.filter { it != cached }
         }
-        // 速度快排前面；没测到（-1）的保持原顺序排最后
-        val ranked = scored.sortedByDescending { it.second }.map { it.first }
-        return ranked
+        val scored = coroutineScope {
+            urls.map { url ->
+                async(Dispatchers.IO) {
+                    val speed = try {
+                        probeSpeed(url)
+                    } catch (e: Exception) {
+                        com.music.spectrum.diagnostics.AppLog.w("Updater", "测速失败：${e.message}")
+                        -1.0
+                    }
+                    com.music.spectrum.diagnostics.AppLog.i("Updater", "测速 $speed B/s  ${url.take(60)}")
+                    url to speed
+                }
+            }.awaitAll()
+        }
+        return scored.sortedByDescending { it.second }.map { it.first }
+    }
+
+    /** 上次成功下载用过的线路（12 小时内有效） */
+    private fun cachedLine(app: android.content.Context): String? {
+        val p = app.getSharedPreferences(PROMPT_PREFS, android.content.Context.MODE_PRIVATE)
+        val url = p.getString(KEY_BEST_URL, null) ?: return null
+        val ts = p.getLong(KEY_BEST_URL_TS, 0L)
+        if (url.isBlank() || System.currentTimeMillis() - ts > 12 * 60 * 60 * 1000L) return null
+        return url
+    }
+
+    private fun rememberLine(context: android.content.Context, url: String) {
+        context.getSharedPreferences(PROMPT_PREFS, android.content.Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_BEST_URL, url)
+            .putLong(KEY_BEST_URL_TS, System.currentTimeMillis())
+            .apply()
     }
 
     /** 下最多 1MB 或最多 1.2 秒，返回实测字节/秒 */
     private fun probeSpeed(urlStr: String): Double {
         val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 6_000
-            readTimeout = 6_000
+            connectTimeout = 3_000
+            readTimeout = 3_000
             instanceFollowRedirects = true
             setRequestProperty("Range", "bytes=0-1048575")
             setRequestProperty("Accept-Encoding", "identity")
         }
         try {
             if (conn.responseCode !in 200..299) throw RuntimeException("测速被拒 ${conn.responseCode}")
-            val cap = 1024 * 1024
+            val cap = 512 * 1024
             val start = System.currentTimeMillis()
             var got = 0L
             conn.inputStream.use { input ->
@@ -368,11 +405,11 @@ object AppUpdater {
                     val read = input.read(buf)
                     if (read <= 0) break
                     got += read
-                    if (System.currentTimeMillis() - start >= 1_200) break
+                    if (System.currentTimeMillis() - start >= 900) break
                 }
             }
             val ms = (System.currentTimeMillis() - start).coerceAtLeast(1)
-            if (got < 32 * 1024) return 0.0
+            if (got < 24 * 1024) return 0.0
             return got * 1000.0 / ms
         } finally {
             conn.disconnect()

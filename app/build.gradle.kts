@@ -34,8 +34,8 @@ android {
         targetSdk = 36
         // 外部最后一版自报 code=2/1.0.1；这里接续助手维护线的最高号（昨晚 2.0.0=code5），
         // 用 code6 保证任何历史包都能覆盖安装；版本名沿用已确认的 2.0.0。
-        versionCode = 68
-        versionName = "2.9.19"
+        versionCode = 69
+        versionName = "2.9.20"
 
         buildConfigField("String", "LOG_COS_SECRET_ID", buildConfigString(logCosId))
         buildConfigField("String", "LOG_COS_SECRET_KEY", buildConfigString(logCosKey))

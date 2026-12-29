@@ -170,7 +170,7 @@ fun UpdateDialogHost() {
                 text = {
                     Column {
                         LinearProgressIndicator(
-                            progress = p.percent / 100f,
+                            progress = if (p.picking) 0f else p.percent / 100f,
                             color = Accent,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -180,7 +180,9 @@ fun UpdateDialogHost() {
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(
-                                text = if (p.totalBytes > 0) {
+                                text = if (p.picking && p.doneBytes == 0L) {
+                                    "正在连接最快线路…"
+                                } else if (p.totalBytes > 0) {
                                     "已下载 ${formatMb(p.doneBytes)} MB / 共 ${formatMb(p.totalBytes)} MB"
                                 } else {
                                     "已下载 ${formatMb(p.doneBytes)} MB"
@@ -188,7 +190,12 @@ fun UpdateDialogHost() {
                                 color = BodyColor,
                                 fontSize = 13.sp,
                             )
-                            Text("${p.percent}%", color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                            Text(
+                                if (p.picking && p.doneBytes == 0L) "" else "${p.percent}%",
+                                color = Accent,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
                         }
                         Spacer(Modifier.height(8.dp))
                         Text(
