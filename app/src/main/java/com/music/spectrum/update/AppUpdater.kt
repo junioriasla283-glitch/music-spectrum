@@ -41,6 +41,8 @@ data class UpdateInfo(
     val apkUrlGitee: String = "",
     /** 海外快链（GitHub 滚动 Release）；空表示没有 */
     val apkUrlGitHub: String = "",
+    /** 完整更新说明的网页地址；清单里只放三行摘要，详情看这里 */
+    val notesUrl: String = "",
 )
 
 /** 更新弹窗所处的阶段；Hidden 时不弹窗 */
@@ -182,6 +184,7 @@ object AppUpdater {
                     apkUrlCos = o.optString("apkUrlCos", "").trim(),
                     apkUrlGitee = o.optString("apkUrlGitee", "").trim(),
                     apkUrlGitHub = o.optString("apkUrlGitHub", "").trim(),
+                    notesUrl = o.optString("notesUrl", "").trim(),
                 )
                 val info = base.copy(major = serverMajor || isMajorJump(currentVersionName(app), base.versionName))
                 val current = currentVersionCode(app)

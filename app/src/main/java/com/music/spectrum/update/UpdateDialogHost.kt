@@ -1,5 +1,7 @@
 package com.music.spectrum.update
 
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -8,6 +10,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -68,7 +72,11 @@ fun UpdateDialogHost() {
                     )
                 },
                 text = {
-                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Column(
+                        modifier = Modifier
+                            .heightIn(max = 260.dp)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
                         if (info.major) {
                             Text(
                                 "这次是重要版本更新，强烈建议更新到最新版，功能更完整、问题修复也最彻底。",
@@ -83,6 +91,25 @@ fun UpdateDialogHost() {
                             Text(info.notes, color = BodyColor, fontSize = 13.sp, lineHeight = 20.sp)
                         } else {
                             Text("优化体验与稳定性。", color = BodyColor, fontSize = 13.sp)
+                        }
+                        if (info.notesUrl.isNotBlank()) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                "查看完整更新说明 ›",
+                                color = Accent,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.clickable {
+                                    try {
+                                        context.startActivity(
+                                            Intent(Intent.ACTION_VIEW, Uri.parse(info.notesUrl))
+                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                        )
+                                    } catch (_: Exception) {
+                                        Toast.makeText(context, "没有可用的浏览器", Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                            )
                         }
                         Spacer(Modifier.height(10.dp))
                         Text(
