@@ -14,11 +14,17 @@ import androidx.core.content.FileProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
+import java.io.RandomAccessFile
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.atomic.AtomicLong
 
 /** 云端版本信息（对应 COS 上的 music-spectrum/version.json） */
 data class UpdateInfo(
@@ -29,6 +35,10 @@ data class UpdateInfo(
     val force: Boolean,
     /** 重要版本：文案加重“强烈建议更新”，但仍然允许用户跳过 */
     val major: Boolean = false,
+    /** 备用下载地址（腾讯云 COS 直链，通常比 Gitee 转跳快）；空表示没有 */
+    val apkUrlCos: String = "",
+    /** 第三个兜底地址（Gitee 原链）；空表示没有 */
+    val apkUrlGitee: String = "",
 )
 
 /** 更新弹窗所处的阶段；Hidden 时不弹窗 */
@@ -167,6 +177,8 @@ object AppUpdater {
                     apkUrl = o.getString("apkUrl"),
                     notes = o.optString("releaseNotes", "").trim(),
                     force = o.optBoolean("forceUpdate", false),
+                    apkUrlCos = o.optString("apkUrlCos", "").trim(),
+                    apkUrlGitee = o.optString("apkUrlGitee", "").trim(),
                 )
                 val info = base.copy(major = serverMajor || isMajorJump(currentVersionName(app), base.versionName))
                 val current = currentVersionCode(app)
@@ -218,79 +230,203 @@ object AppUpdater {
         return b[0] != a[0] || b[1] != a[1]
     }
 
-    /** 下载 APK 到 files/updates（无需存储权限），带进度 */
+    /**
+     * 下载 APK 到 files/updates（无需存储权限），带进度。
+     *
+     * 提速做法：
+     * 1. 优先走 COS 直链（同城节点，少一次 302 转跳），失败再换 Gitee；
+     * 2. 服务器支持 Range 时切 6 段并发下载，每段各开一条连接，速度基本按条数叠加；
+     * 3. 单段也把缓冲区放大到 256KB，减少系统调用次数。
+     */
     fun download(context: Context, info: UpdateInfo) {
         val app = context.applicationContext
         markPromptedToday(app)
         phase = UpdatePhase.Downloading(info, 0)
         scope.launch {
-            var tmpFile: File? = null
+            val dir = File(app.filesDir, "updates").apply { mkdirs() }
+            val target = File(dir, "update-${info.versionCode}.apk")
+            if (target.exists() && target.length() > 1_000_000L) {
+                post { phase = UpdatePhase.Ready(info, target) }
+                return@launch
+            }
+            val tmpFile = File(dir, "update-${info.versionCode}.apk.tmp")
+            val urls = listOf(info.apkUrlCos, info.apkUrl, info.apkUrlGitee)
+                .filter { it.isNotBlank() }
+                .distinct()
+            var lastError: Exception? = null
             try {
-                val dir = File(app.filesDir, "updates").apply { mkdirs() }
-                val target = File(dir, "update-${info.versionCode}.apk")
-                if (target.exists() && target.length() > 1_000_000L) {
-                    post { phase = UpdatePhase.Ready(info, target) }
-                    return@launch
+                for (url in urls) {
+                    try {
+                        if (tmpFile.exists()) tmpFile.delete()
+                        downloadFrom(url, tmpFile, info)
+                        if (target.exists()) target.delete()
+                        if (!tmpFile.renameTo(target)) {
+                            tmpFile.copyTo(target, overwrite = true)
+                            tmpFile.delete()
+                        }
+                        post { phase = UpdatePhase.Ready(info, target) }
+                        return@launch
+                    } catch (e: Exception) {
+                        lastError = e
+                        com.music.spectrum.diagnostics.AppLog.w(
+                            "Updater",
+                            "下载失败（${url.take(48)}…）：${e.message}",
+                        )
+                    }
                 }
-                tmpFile = File(dir, "update-${info.versionCode}.apk.tmp")
+                throw lastError ?: RuntimeException("没有可用下载地址")
+            } catch (e: Exception) {
                 if (tmpFile.exists()) tmpFile.delete()
+                post {
+                    phase = UpdatePhase.Failed(info, "下载失败：${e.message ?: "网络异常"}")
+                }
+            }
+        }
+    }
 
-                val conn = (URL(info.apkUrl).openConnection() as HttpURLConnection).apply {
+    private suspend fun downloadFrom(urlStr: String, tmpFile: File, info: UpdateInfo) =
+        withContext(Dispatchers.IO) {
+            val probe = probeRange(urlStr)
+            val size = probe.second
+            if (size <= 0L) throw RuntimeException("服务器没给文件大小")
+            post { phase = UpdatePhase.Downloading(info, 0, 0L, size) }
+
+            if (probe.first && size > 6 * 1024 * 1024L) {
+                downloadSegmented(urlStr, tmpFile, size, info)
+            } else {
+                downloadSingle(urlStr, tmpFile, size, info)
+            }
+        }
+
+    /** 探一下是否支持 Range，顺便拿到真实字节数（返回 支持Range to 总长度） */
+    private fun probeRange(urlStr: String): Pair<Boolean, Long> {
+        val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+            connectTimeout = CONNECT_TIMEOUT_MS
+            readTimeout = READ_TIMEOUT_MS
+            instanceFollowRedirects = true
+            setRequestProperty("Range", "bytes=0-0")
+            setRequestProperty("Accept-Encoding", "identity")
+        }
+        return try {
+            val code = conn.responseCode
+            if (code == HttpURLConnection.HTTP_PARTIAL) { // 206
+                val range = conn.getHeaderField("Content-Range") ?: ""
+                val total = range.substringAfterLast('/').toLongOrNull() ?: 0L
+                true to total
+            } else if (code in 200..299) {
+                false to conn.contentLengthLong
+            } else {
+                throw RuntimeException("服务器返回 $code")
+            }
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    /** 6 段并发：每段独立连接 + 独立 Range，往同一文件的对应位置写 */
+    private suspend fun downloadSegmented(
+        urlStr: String,
+        tmpFile: File,
+        size: Long,
+        info: UpdateInfo,
+    ) = coroutineScope {
+        val parts = 6
+        val chunk = size / parts
+        val done = AtomicLong(0L)
+        var lastPercent = -1
+        var lastPosted = 0L
+
+        fun report(force: Boolean = false) {
+            val d = done.get()
+            val percent = (d * 100 / size).toInt().coerceIn(0, 99)
+            if (force || percent != lastPercent || d - lastPosted >= 256 * 1024L) {
+                lastPercent = percent
+                lastPosted = d
+                post { phase = UpdatePhase.Downloading(info, percent, d, size) }
+            }
+        }
+
+        val jobs = (0 until parts).map { i ->
+            async(Dispatchers.IO) {
+                val start = i * chunk
+                val end = if (i == parts - 1) size - 1 else start + chunk - 1
+                val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                     connectTimeout = CONNECT_TIMEOUT_MS
                     readTimeout = READ_TIMEOUT_MS
                     instanceFollowRedirects = true
+                    setRequestProperty("Range", "bytes=$start-$end")
+                    setRequestProperty("Accept-Encoding", "identity")
                 }
-                conn.connect()
-                if (conn.responseCode != HttpURLConnection.HTTP_OK) {
-                    throw RuntimeException("服务器返回 ${conn.responseCode}")
-                }
-                val total = conn.contentLengthLong
-                if (total > 0) {
-                    post { phase = UpdatePhase.Downloading(info, 0, 0L, total) }
-                }
-                var done = 0L
-                var lastPercent = -1
-                var lastPostedBytes = 0L
-                conn.inputStream.use { input ->
-                    tmpFile.outputStream().use { out ->
-                        val buf = ByteArray(64 * 1024)
-                        while (true) {
-                            val read = input.read(buf)
-                            if (read <= 0) break
-                            out.write(buf, 0, read)
-                            done += read
-                            val percent = if (total > 0) {
-                                (done * 100 / total).toInt().coerceIn(0, 99)
-                            } else {
-                                0
-                            }
-                            // 每 256KB 或百分比变化都刷新一次，MB 数字能实时往上走
-                            if (percent != lastPercent || done - lastPostedBytes >= 256 * 1024) {
-                                lastPercent = percent
-                                lastPostedBytes = done
-                                val doneSnapshot = done
-                                val totalSnapshot = if (total > 0) total else 0L
-                                post { phase = UpdatePhase.Downloading(info, percent, doneSnapshot, totalSnapshot) }
+                try {
+                    if (conn.responseCode != HttpURLConnection.HTTP_PARTIAL) {
+                        throw RuntimeException("分段下载被拒绝（${conn.responseCode}）")
+                    }
+                    RandomAccessFile(tmpFile, "rw").use { raf ->
+                        raf.seek(start)
+                        var pos = start
+                        conn.inputStream.use { input ->
+                            val buf = ByteArray(256 * 1024)
+                            while (pos <= end) {
+                                val read = input.read(buf)
+                                if (read <= 0) break
+                                raf.write(buf, 0, read)
+                                pos += read
+                                done.addAndGet(read.toLong())
+                                report()
                             }
                         }
-                        out.flush()
+                        if (pos <= end) throw RuntimeException("分段数据不完整")
                     }
-                }
-                if (target.exists()) target.delete()
-                if (!tmpFile.renameTo(target)) {
-                    tmpFile.copyTo(target, overwrite = true)
-                    tmpFile.delete()
-                }
-                post { phase = UpdatePhase.Ready(info, target) }
-            } catch (e: Exception) {
-                tmpFile?.delete()
-                post {
-                    phase = UpdatePhase.Failed(
-                        info,
-                        "下载失败：${e.message ?: "网络异常"}",
-                    )
+                } finally {
+                    conn.disconnect()
                 }
             }
+        }
+        jobs.awaitAll()
+        report(force = true)
+    }
+
+    /** 单连接兜底（服务器不支持分段时走这里） */
+    private fun downloadSingle(
+        urlStr: String,
+        tmpFile: File,
+        size: Long,
+        info: UpdateInfo,
+    ) {
+        val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+            connectTimeout = CONNECT_TIMEOUT_MS
+            readTimeout = READ_TIMEOUT_MS
+            instanceFollowRedirects = true
+            setRequestProperty("Accept-Encoding", "identity")
+        }
+        try {
+            if (conn.responseCode !in 200..299) throw RuntimeException("服务器返回 ${conn.responseCode}")
+            val total = if (size > 0) size else conn.contentLengthLong
+            var done = 0L
+            var lastPercent = -1
+            var lastPosted = 0L
+            conn.inputStream.use { input ->
+                tmpFile.outputStream().use { out ->
+                    val buf = ByteArray(256 * 1024)
+                    while (true) {
+                        val read = input.read(buf)
+                        if (read <= 0) break
+                        out.write(buf, 0, read)
+                        done += read
+                        val percent = if (total > 0) (done * 100 / total).toInt().coerceIn(0, 99) else 0
+                        if (percent != lastPercent || done - lastPosted >= 256 * 1024) {
+                            lastPercent = percent
+                            lastPosted = done
+                            val d = done
+                            val t = if (total > 0) total else 0L
+                            post { phase = UpdatePhase.Downloading(info, percent, d, t) }
+                        }
+                    }
+                    out.flush()
+                }
+            }
+        } finally {
+            conn.disconnect()
         }
     }
 
