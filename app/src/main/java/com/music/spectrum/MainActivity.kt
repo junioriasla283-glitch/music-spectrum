@@ -223,6 +223,7 @@ private fun MusicSpectrumApp(activity: Activity, isInPip: Boolean = false) {
             PrivacyConsentDialog(
                 onAccept = {
                     PrivacyConsent.accept(context)
+                    com.music.spectrum.diagnostics.UpdateStats.reportIfNeeded(context)
                     consentStatus = PrivacyConsent.STATUS_ACCEPTED
                     showStartConsent = false
                 },

@@ -3,6 +3,7 @@ package com.music.spectrum.diagnostics
 import android.content.Context
 import com.music.spectrum.BuildConfig
 import com.music.spectrum.PrivacyConsent
+import com.music.spectrum.SettingsRepository
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -29,6 +30,13 @@ object UpdateStats {
     private const val KEY_REPORTED_CODE = "reported_version_code"
     private const val OBJECT_PREFIX = "logs/_stats/music-spectrum"   // 只写密钥的可写范围在 logs/ 下
     private const val CONTENT_TYPE = "application/json; charset=utf-8"
+
+    /** 开关从设置里现读，用于「刚点完同意」这类需要立刻补报的场景。 */
+    fun reportIfNeeded(context: Context) {
+        val enabled = runCatching { SettingsRepository(context).load().updateStatsEnabled }
+            .getOrDefault(true)
+        reportIfNeeded(context, enabled)
+    }
 
     /**
      * 版本号比上次上报的大（且开关打开、已同意隐私政策）才上报，避免每次启动重复计数。

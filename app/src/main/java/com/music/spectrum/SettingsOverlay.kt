@@ -964,6 +964,7 @@ when (selectedTab) {
         PrivacyConsentDialog(
             onAccept = {
                 PrivacyConsent.accept(context)
+                com.music.spectrum.diagnostics.UpdateStats.reportIfNeeded(context)
                 consentStatus = PrivacyConsent.STATUS_ACCEPTED
                 showConsentDialog = false
             },
