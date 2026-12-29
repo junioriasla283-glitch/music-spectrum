@@ -9,14 +9,14 @@
 ![platform](https://img.shields.io/badge/Android-10%2B%20(API%2029)-brightgreen)
 ![kotlin](https://img.shields.io/badge/Kotlin-2.0-7f52ff)
 ![compose](https://img.shields.io/badge/Jetpack%20Compose-Canvas-4285f4)
-![version](https://img.shields.io/badge/latest-v2.9.15-orange)
+![version](https://img.shields.io/badge/latest-v2.9.16-orange)
 
 纯 Kotlin + Jetpack Compose Canvas 手写，只做 2D 平面频谱，不依赖任何第三方可视化库：音频自己采、FFT 自己算、每一帧自己画。
 Written from scratch in Kotlin + Jetpack Compose Canvas — 2D only, no third-party visualizer library. Audio capture, FFT and every frame are implemented by hand.
 
-> **📱 [点这里直接下载最新版 APK](https://github.com/junioriasla283-glitch/music-spectrum/releases/download/latest-apk/music-spectrum-latest.apk)**　v2.9.15 · 24 MB · Android 10 以上 · 免费、无广告、不用注册
+> **📱 [点这里直接下载最新版 APK](https://github.com/junioriasla283-glitch/music-spectrum/releases/download/latest-apk/music-spectrum-latest.apk)**　v2.9.16 · 24 MB · Android 10 以上 · 免费、无广告、不用注册
 >
-> **📱 [Download the latest APK](https://github.com/junioriasla283-glitch/music-spectrum/releases/download/latest-apk/music-spectrum-latest.apk)**　v2.9.15 · 24 MB · Android 10+ · free, no ads, no sign-up
+> **📱 [Download the latest APK](https://github.com/junioriasla283-glitch/music-spectrum/releases/download/latest-apk/music-spectrum-latest.apk)**　v2.9.16 · 24 MB · Android 10+ · free, no ads, no sign-up
 
 ## 截图 / Screenshots
 
