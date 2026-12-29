@@ -184,8 +184,10 @@ There are only three outbound calls, all switchable in settings: crash text logs
 ## 下载安装 / Download
 
 - **[Gitee Releases](https://gitee.com/heyusheng1996/music-spectrum/releases)** — 主通道，国内快 / primary channel, fast in mainland China
-- **[最新安装包 · Latest APK](https://github.com/junioriasla283-glitch/music-spectrum/releases/download/latest-apk/music-spectrum-latest.apk)** — 永远是最新一版；海外走这条最快 / always the newest build, fastest outside mainland China
-- **[GitHub Releases](https://github.com/junioriasla283-glitch/music-spectrum/releases)** — 重大版本归档 / archive for major releases
+- **[最新安装包 · Latest APK](https://github.com/junioriasla283-glitch/music-spectrum/releases/download/latest-apk/music-spectrum-latest.apk)** — 永远是最新一版，海外走这条最快 / always the newest build, fastest outside mainland China
+
+GitHub 侧只保留 [`latest-apk`](https://github.com/junioriasla283-glitch/music-spectrum/releases/tag/latest-apk) 一个滚动 Release（每版覆盖附件），普通版本不单独建 Release，只有重大版本会另立版本号 Release。
+On GitHub there is a single rolling release, `latest-apk` (the asset is replaced each build). Ordinary builds don't get their own release; only major versions do.
 
 安装包为 debug 签名，可直接覆盖安装；有新版时应用内会提示，每天首次打开提醒一次，「以后再说」当天不再打扰。
 APKs are debug-signed and install over each other directly. The app checks for updates in-app, prompting once per day; "later" silences it for that day.
