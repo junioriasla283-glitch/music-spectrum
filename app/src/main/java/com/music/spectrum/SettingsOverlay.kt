@@ -442,18 +442,14 @@ when (selectedTab) {
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold,
                                         )
-                                        FlowRow(
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                                        ) {
-                                            StageLightMode.entries.forEach { mode ->
-                                                SelectPill(
-                                                    text = mode.displayName,
-                                                    selected = settings.stageLightMode == mode,
-                                                    onClick = { onUpdate(settings.copy(stageLightMode = mode)) },
-                                                )
-                                            }
-                                        }
+                                        Spacer(Modifier.height(7.dp))
+                                        // 固定 3 列等宽网格，12 个场景各占一格，“关闭”单独通栏
+                                        StageModeGrid(
+                                            selected = settings.stageLightMode,
+                                            onSelect = { mode ->
+                                                onUpdate(settings.copy(stageLightMode = mode))
+                                            },
+                                        )
                                         if (settings.stageLightMode == StageLightMode.CUSTOM) {
                                             val selectedLayers = settings.stageLightCustomLayers
                                                 .split(",")
