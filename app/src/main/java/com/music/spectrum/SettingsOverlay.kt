@@ -808,14 +808,15 @@ when (selectedTab) {
                                             else ->
                                                 "当前 v${com.music.spectrum.update.AppUpdater.currentVersionName(context)}"
                                         }
-                                        DiagnosticActionRow(
-                                            label = "检查更新",
+                                        UpdatePrimaryButton(
                                             hint = updateHint,
+                                            hasUpdate = com.music.spectrum.update.AppUpdater.latest != null,
+                                            busy = com.music.spectrum.update.AppUpdater.checking,
                                             onClick = {
                                                 com.music.spectrum.update.AppUpdater.check(context, true)
                                             },
                                         )
-                                        HorizontalDivider(color = SubtleDivider, thickness = 0.6.dp)
+                                        Spacer(Modifier.height(2.dp))
                                         DiagnosticActionRow(
                                             label = "新手引导",
                                             hint = "再看一次",
@@ -1375,6 +1376,62 @@ private fun ActionTile(
             .clickable(onClick = onClick)
             .padding(vertical = 11.dp),
     )
+}
+
+/**
+ * “检查更新”主按钮：亮色渐变 + 深色粗体字，在深色半透明面板里最扎眼。
+ * 已经查到新版时整块换成暖色渐变并直接写“立即更新到 vX”，不用再让人去找。
+ */
+@Composable
+private fun UpdatePrimaryButton(
+    hint: String,
+    hasUpdate: Boolean,
+    busy: Boolean,
+    onClick: () -> Unit,
+) {
+    val gradient = if (hasUpdate) {
+        listOf(Color(0xFFFFA53D), Color(0xFFFF6B8B))
+    } else if (busy) {
+        listOf(Color(0xFF9FE8FF), Color(0xFF7FB6FF))
+    } else {
+        listOf(Color(0xFF4AF2FF), Color(0xFF3E8BFF))
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(Brush.linearGradient(gradient))
+            .border(1.dp, Color(0x99FFFFFF), RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = if (busy) "⟳" else if (hasUpdate) "↓" else "⟳",
+            color = Color(0xFF061018),
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = when {
+                busy -> "正在检查更新…"
+                hasUpdate -> "立即更新"
+                else -> "检查更新"
+            },
+            color = Color(0xFF061018),
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        Spacer(Modifier.weight(1f))
+        Text(
+            text = hint,
+            color = Color(0xCC061018),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+        )
+    }
+    Spacer(Modifier.height(10.dp))
 }
 
 @Composable
