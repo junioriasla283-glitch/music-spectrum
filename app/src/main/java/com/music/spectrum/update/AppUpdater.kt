@@ -45,6 +45,8 @@ data class UpdateInfo(
     val notesFull: String = "",
     /** 网页版归档地址；只有清单没给完整说明时才作为兜底入口 */
     val notesUrl: String = "",
+    /** 这一版在云端发布的时间（秒）；用来识别“版本号没变但包换了”的补丁 */
+    val publishedAt: Long = 0L,
 )
 
 /** 更新弹窗所处的阶段；Hidden 时不弹窗 */
@@ -200,6 +202,27 @@ object AppUpdater {
      * @param manual true=用户在设置里点击：显示检查态、无新版/失败都给反馈并弹更新窗；
      *               false=启动静默：只有查到新版才更新 [latest]，其余无声。
      */
+    /** 从云端清单读最新版本信息（带时间戳绕开缓存）；失败抛异常 */
+    private suspend fun fetchInfo(app: Context): UpdateInfo = withContext(Dispatchers.IO) {
+        val body = httpGetString("$VERSION_URL?ts=${System.currentTimeMillis()}")
+        val o = JSONObject(body)
+        val base = UpdateInfo(
+            versionCode = o.getLong("versionCode"),
+            versionName = o.optString("versionName", ""),
+            apkUrl = o.getString("apkUrl"),
+            notes = o.optString("releaseNotes", "").trim(),
+            force = o.optBoolean("forceUpdate", false),
+            apkUrlCos = o.optString("apkUrlCos", "").trim(),
+            apkUrlGitee = o.optString("apkUrlGitee", "").trim(),
+            apkUrlGitHub = o.optString("apkUrlGitHub", "").trim(),
+            notesFull = pickLocalized(o.opt("release_notes_full")),
+            notesUrl = o.optString("notesUrl", "").trim(),
+            publishedAt = o.optLong("publishedAt", 0L),
+        )
+        val major = o.optBoolean("majorUpdate", false)
+        base.copy(major = major || isMajorJump(currentVersionName(app), base.versionName))
+    }
+
     fun check(context: Context, manual: Boolean) {
         if (checking) return
         val app = context.applicationContext
@@ -208,27 +231,11 @@ object AppUpdater {
         if (manual) toast = "正在检查更新…"
         scope.launch {
             try {
-                // 时间戳绕开中间缓存，保证覆盖 version.json 后能立刻读到
-                val body = httpGetString("$VERSION_URL?ts=${System.currentTimeMillis()}")
-                val o = JSONObject(body)
-                val serverMajor = o.optBoolean("majorUpdate", false)
-                val base = UpdateInfo(
-                    versionCode = o.getLong("versionCode"),
-                    versionName = o.optString("versionName", ""),
-                    apkUrl = o.getString("apkUrl"),
-                    notes = o.optString("releaseNotes", "").trim(),
-                    force = o.optBoolean("forceUpdate", false),
-                    apkUrlCos = o.optString("apkUrlCos", "").trim(),
-                    apkUrlGitee = o.optString("apkUrlGitee", "").trim(),
-                    apkUrlGitHub = o.optString("apkUrlGitHub", "").trim(),
-                    notesFull = pickLocalized(o.opt("release_notes_full")),
-                    notesUrl = o.optString("notesUrl", "").trim(),
-                )
-                val info = base.copy(major = serverMajor || isMajorJump(currentVersionName(app), base.versionName))
+                val info = fetchInfo(app)
                 val current = currentVersionCode(app)
                 post {
                     checking = false
-                    if (info.versionCode > current) {
+                    if (info.versionCode > current || isSameVersionHotfix(app, info, current)) {
                         latest = info
                         if (manual) {
                             // 用户自己点的“检查更新”，不受每日一次限制
@@ -264,6 +271,23 @@ object AppUpdater {
      * 重要版本判定：优先看云端 majorUpdate 字段；没写时按版本号推断
      * （主版本或次版本变了，如 2.7.x → 2.8.x / 3.x，就算重要版本）。
      */
+    /**
+     * 补丁判定：版本号完全一样，但云端是在本机这一刻安装之后才重新发的包。
+     * 这样临时修个小 bug 可以不用改版本号，用户点“检查更新”也能拿到新包；
+     * 老清单没有 publishedAt 字段时一律返回 false，不会误报。
+     */
+    private fun isSameVersionHotfix(app: Context, info: UpdateInfo, current: Long): Boolean {
+        if (info.versionCode != current) return false
+        val published = info.publishedAt
+        if (published <= 0L) return false
+        val installedAt = try {
+            app.packageManager.getPackageInfo(app.packageName, 0).lastUpdateTime / 1000L
+        } catch (e: Exception) {
+            return false
+        }
+        return published > installedAt + 120L
+    }
+
     private fun isMajorJump(currentName: String, newName: String): Boolean {
         fun segs(v: String) = v.trim().removePrefix("v").removePrefix("V")
             .split(".")
@@ -289,8 +313,34 @@ object AppUpdater {
         phase = UpdatePhase.Downloading(info, 0, picking = true)
         scope.launch {
             val dir = File(app.filesDir, "updates").apply { mkdirs() }
+            post { phase = UpdatePhase.Downloading(info, 0, picking = true) }
+            // 点“立即下载”时再问一次云端：直接拿当下最新的那一版，
+            // 不按版本号一版一版往上爬（弹窗里的版本可能已经过期几分钟）。
+            var target0 = info
+            try {
+                val newest = fetchInfo(app)
+                if (newest.versionCode > info.versionCode) {
+                    target0 = newest
+                    com.music.spectrum.diagnostics.AppLog.i(
+                        "Updater",
+                        "弹窗是 v${info.versionName}，云端已是 v${newest.versionName}，直接下最新",
+                    )
+                    post { phase = UpdatePhase.Downloading(newest, 0, picking = true) }
+                } else if (newest.versionCode == currentVersionCode(app)) {
+                    // 装的就是最新版（可能刚装完），不用重复下载
+                    post {
+                        phase = UpdatePhase.Hidden
+                        toast = "已是最新版本（v${currentVersionName(app)}）"
+                    }
+                    return@launch
+                }
+            } catch (e: Exception) {
+                com.music.spectrum.diagnostics.AppLog.w("Updater", "下载前复查版本失败：${e.message}")
+            }
+            val info = target0
             val target = File(dir, "update-${info.versionCode}.apk")
             if (target.exists() && target.length() > 1_000_000L) {
+                // 这个版本之前已经下过，直接进安装，不重复下
                 post { phase = UpdatePhase.Ready(info, target) }
                 return@launch
             }
