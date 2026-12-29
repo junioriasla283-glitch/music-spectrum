@@ -39,6 +39,8 @@ data class UpdateInfo(
     val apkUrlCos: String = "",
     /** 第三个兜底地址（Gitee 原链）；空表示没有 */
     val apkUrlGitee: String = "",
+    /** 海外快链（GitHub 滚动 Release）；空表示没有 */
+    val apkUrlGitHub: String = "",
 )
 
 /** 更新弹窗所处的阶段；Hidden 时不弹窗 */
@@ -179,6 +181,7 @@ object AppUpdater {
                     force = o.optBoolean("forceUpdate", false),
                     apkUrlCos = o.optString("apkUrlCos", "").trim(),
                     apkUrlGitee = o.optString("apkUrlGitee", "").trim(),
+                    apkUrlGitHub = o.optString("apkUrlGitHub", "").trim(),
                 )
                 val info = base.copy(major = serverMajor || isMajorJump(currentVersionName(app), base.versionName))
                 val current = currentVersionCode(app)
@@ -250,9 +253,11 @@ object AppUpdater {
                 return@launch
             }
             val tmpFile = File(dir, "update-${info.versionCode}.apk.tmp")
-            val urls = listOf(info.apkUrlCos, info.apkUrl, info.apkUrlGitee)
-                .filter { it.isNotBlank() }
-                .distinct()
+            val urls = rankBySpeed(
+                listOf(info.apkUrlCos, info.apkUrl, info.apkUrlGitHub, info.apkUrlGitee)
+                    .filter { it.isNotBlank() }
+                    .distinct(),
+            )
             var lastError: Exception? = null
             try {
                 for (url in urls) {
@@ -281,6 +286,59 @@ object AppUpdater {
                     phase = UpdatePhase.Failed(info, "下载失败：${e.message ?: "网络异常"}")
                 }
             }
+        }
+    }
+
+    /**
+     * 先给每条线路量一下速度：各下最多 1MB、最多 1.2 秒，按实测速度从快到慢排。
+     * 这样国内会选腾讯云、海外会选 GitHub，谁快用谁，不靠猜 IP。
+     * 测速本身最多多花 1～4 秒，失败或没测到速度的线路排到最后当兜底。
+     */
+    private fun rankBySpeed(urls: List<String>): List<String> {
+        if (urls.size <= 1) return urls
+        val scored = urls.map { url ->
+            val speed = try {
+                probeSpeed(url)
+            } catch (e: Exception) {
+                com.music.spectrum.diagnostics.AppLog.w("Updater", "测速失败：${e.message}")
+                -1.0
+            }
+            com.music.spectrum.diagnostics.AppLog.i("Updater", "测速 $speed B/s  ${url.take(60)}")
+            url to speed
+        }
+        // 速度快排前面；没测到（-1）的保持原顺序排最后
+        val ranked = scored.sortedByDescending { it.second }.map { it.first }
+        return ranked
+    }
+
+    /** 下最多 1MB 或最多 1.2 秒，返回实测字节/秒 */
+    private fun probeSpeed(urlStr: String): Double {
+        val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 6_000
+            readTimeout = 6_000
+            instanceFollowRedirects = true
+            setRequestProperty("Range", "bytes=0-1048575")
+            setRequestProperty("Accept-Encoding", "identity")
+        }
+        try {
+            if (conn.responseCode !in 200..299) throw RuntimeException("测速被拒 ${conn.responseCode}")
+            val cap = 1024 * 1024
+            val start = System.currentTimeMillis()
+            var got = 0L
+            conn.inputStream.use { input ->
+                val buf = ByteArray(64 * 1024)
+                while (got < cap) {
+                    val read = input.read(buf)
+                    if (read <= 0) break
+                    got += read
+                    if (System.currentTimeMillis() - start >= 1_200) break
+                }
+            }
+            val ms = (System.currentTimeMillis() - start).coerceAtLeast(1)
+            if (got < 32 * 1024) return 0.0
+            return got * 1000.0 / ms
+        } finally {
+            conn.disconnect()
         }
     }
 

@@ -9,7 +9,7 @@
 ![platform](https://img.shields.io/badge/Android-10%2B%20(API%2029)-brightgreen)
 ![kotlin](https://img.shields.io/badge/Kotlin-2.0-7f52ff)
 ![compose](https://img.shields.io/badge/Jetpack%20Compose-Canvas-4285f4)
-![version](https://img.shields.io/badge/latest-v2.9.13-orange)
+![version](https://img.shields.io/badge/latest-v2.9.14-orange)
 
 纯 Kotlin + Jetpack Compose Canvas 手写，只做 2D 平面频谱，不依赖任何第三方可视化库：音频自己采、FFT 自己算、每一帧自己画。
 Written from scratch in Kotlin + Jetpack Compose Canvas — 2D only, no third-party visualizer library. Audio capture, FFT and every frame are implemented by hand.
@@ -89,7 +89,7 @@ Written from scratch in Kotlin + Jetpack Compose Canvas — 2D only, no third-pa
 
 - 性能三档：效果全开／标准／省电（省电档静音、暂停、后台、息屏停绘）
 - OLED 防烧屏：底层缓慢位移、时钟微移，可开关
-- 应用内更新：优先从腾讯云直链下载（实测 24MB 约 1.5 秒），失败自动回落 Gitee；显示下载总大小与已下载 MB；每天首次打开提醒一次，可以「以后再说」
+- 应用内更新：下载前先给每条线路测速（各试 1MB / 1.2 秒），自动走最快的那条——国内走腾讯云直链（实测 24MB 约 1.5 秒），海外走 GitHub 快链，Gitee 兜底；显示下载总大小与已下载 MB；每天首次打开提醒一次，可以「以后再说」
 - 诊断日志：本地滚动记录，可手动导出；只有手动点按才会调用日志上报
 
 ### 权限
@@ -160,7 +160,7 @@ Three sources: a `.lrc` next to the audio file, the built-in cache, or online ma
 
 - Three performance levels: full effects / standard / power saving (power saving mutes, pauses, and stops drawing when the screen is off)
 - OLED burn-in protection: slow background drift and a micro-shifting clock, toggleable
-- In-app updates: downloads from a Tencent COS direct link first (24 MB in ~1.5 s in our test), falling back to Gitee automatically; shows total size and downloaded MB; prompts at most once per day with a "later" option
+- In-app updates: every source is speed-tested first (1 MB / 1.2 s each) and the fastest wins — Tencent COS direct link in mainland China (24 MB in ~1.5 s), the GitHub mirror abroad, Gitee as fallback; shows total size and downloaded MB; prompts at most once per day with a "later" option
 - Diagnostics: rolling local logs, manual export; uploads only when you tap the button (plus crash text on errors)
 
 ### Permissions
@@ -183,8 +183,9 @@ There are only three outbound calls, all switchable in settings: crash text logs
 
 ## 下载安装 / Download
 
-- **[Gitee Releases](https://gitee.com/heyusheng1996/music-spectrum/releases)** — 主通道 / primary channel (fast in mainland China)
-- **[GitHub Releases](https://github.com/junioriasla283-glitch/music-spectrum/releases)** — 镜像 / mirror (major releases only)
+- **[Gitee Releases](https://gitee.com/heyusheng1996/music-spectrum/releases)** — 主通道，国内快 / primary channel, fast in mainland China
+- **[最新安装包 · Latest APK](https://github.com/junioriasla283-glitch/music-spectrum/releases/download/latest-apk/music-spectrum-latest.apk)** — 永远是最新一版；海外走这条最快 / always the newest build, fastest outside mainland China
+- **[GitHub Releases](https://github.com/junioriasla283-glitch/music-spectrum/releases)** — 重大版本归档 / archive for major releases
 
 安装包为 debug 签名，可直接覆盖安装；有新版时应用内会提示，每天首次打开提醒一次，「以后再说」当天不再打扰。
 APKs are debug-signed and install over each other directly. The app checks for updates in-app, prompting once per day; "later" silences it for that day.
