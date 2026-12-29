@@ -4,7 +4,7 @@
 
 用 Kotlin + Jetpack Compose Canvas 手写，只做 2D 平面频谱，不依赖任何第三方可视化库，画面自己画、音频自己算 FFT。
 
-当前版本：**2.9.11**（versionCode 60）
+当前版本：**2.9.11**（versionCode 60）　|　源码：[GitHub](https://github.com/junioriasla283-glitch/music-spectrum)
 
 ---
 
@@ -74,7 +74,7 @@
 需要 JDK 17 和 Android SDK 36（`compileSdk 36` / `minSdk 29`）：
 
 ```bash
-git clone https://github.com/<your-name>/music-spectrum.git
+git clone https://github.com/junioriasla283-glitch/music-spectrum.git
 cd music-spectrum
 export JAVA_HOME=/path/to/jdk17
 export ANDROID_HOME=/path/to/android-sdk
@@ -86,9 +86,12 @@ export ANDROID_HOME=/path/to/android-sdk
 
 日志上报的腾讯云密钥不打进仓库，构建时通过环境变量注入（`MUSIC_LOG_COS_ID` / `MUSIC_LOG_COS_KEY` / `MUSIC_LOG_COS_BUCKET` / `MUSIC_LOG_COS_REGION`），也可以写进不进仓库的 `local.properties`；不注入也能正常编译，只是上报功能不生效。
 
-## 更新下载
+## 下载安装
 
-APK 发布在 [Gitee Releases](https://gitee.com/heyusheng1996/music-spectrum/releases)（国内下载更快）。
+- [Gitee Releases](https://gitee.com/heyusheng1996/music-spectrum/releases) —— 主下载通道，国内速度快
+- [GitHub Releases](https://github.com/junioriasla283-glitch/music-spectrum/releases) —— 镜像
+
+有新版时应用内会提示更新，每天首次打开提醒一次，「以后再说」当天不再打扰。
 
 ## 许可
 
