@@ -443,60 +443,74 @@ when (selectedTab) {
                                             fontWeight = FontWeight.SemiBold,
                                         )
                                         Spacer(Modifier.height(7.dp))
-                                        // 固定 3 列等宽网格，12 个场景各占一格，“关闭”单独通栏。
-                                        // 自定义模式下，这里同时就是叠加层选择器：点谁开谁、再点关掉，
-                                        // 不再在下面多铺一层“自由叠加”按钮。
-                                        val customSet = settings.stageLightCustomLayers
-                                            .split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+                                        // 固定 3 列等宽网格：11 个效果 + 关闭正好 12 格。
+                                        // 不再有“自定义”按钮——直接点图标就是叠加：点亮的越多，就是自定义；
+                                        // 只剩一层就是那个单档；最后关掉就回到关闭。
+                                        val layerModes = setOf(
+                                            StageLightMode.SPOTLIGHT,
+                                            StageLightMode.LASER,
+                                            StageLightMode.FOG_WASH,
+                                            StageLightMode.BOKEH,
+                                            StageLightMode.AURORA_CLOUD,
+                                            StageLightMode.FIREFLY,
+                                            StageLightMode.LIQUID_WAVE,
+                                            StageLightMode.SMOKE_JET,
+                                        )
+                                        val comboModes = setOf(
+                                            StageLightMode.COMBO_LIVE,
+                                            StageLightMode.COMBO_CLUB,
+                                            StageLightMode.COMBO_DREAM,
+                                        )
+                                        val activeModes: Set<StageLightMode> = when (settings.stageLightMode) {
+                                            StageLightMode.OFF -> emptySet()
+                                            StageLightMode.CUSTOM -> settings.stageLightCustomLayers
+                                                .split(",")
+                                                .mapNotNull { name ->
+                                                    StageLightMode.entries.firstOrNull { it.name == name.trim() }
+                                                }
+                                                .filter { it in layerModes }
+                                                .toSet()
+                                            else -> setOf(settings.stageLightMode)
+                                        }
                                         StageModeGrid(
-                                            selected = settings.stageLightMode,
-                                            customLayers = customSet,
+                                            active = activeModes,
                                             onSelect = { mode ->
-                                                val layerModes = setOf(
-                                                    StageLightMode.SPOTLIGHT,
-                                                    StageLightMode.LASER,
-                                                    StageLightMode.FOG_WASH,
-                                                    StageLightMode.BOKEH,
-                                                    StageLightMode.AURORA_CLOUD,
-                                                    StageLightMode.FIREFLY,
-                                                    StageLightMode.LIQUID_WAVE,
-                                                    StageLightMode.SMOKE_JET,
-                                                )
-                                                if (settings.stageLightMode == StageLightMode.CUSTOM &&
-                                                    mode in layerModes
-                                                ) {
-                                                    val next = customSet.toMutableSet()
-                                                    if (!next.add(mode.name)) next.remove(mode.name)
-                                                    // 至少留一层，点掉最后一层时保持不动
-                                                    if (next.isNotEmpty()) {
-                                                        onUpdate(
-                                                            settings.copy(
-                                                                stageLightCustomLayers = next.joinToString(","),
-                                                            ),
-                                                        )
+                                                when {
+                                                    mode == StageLightMode.OFF ->
+                                                        onUpdate(settings.copy(stageLightMode = StageLightMode.OFF))
+                                                    // 三个整档预设：点一下整档切过去，不参与叠加
+                                                    mode in comboModes ->
+                                                        onUpdate(settings.copy(stageLightMode = mode))
+                                                    else -> {
+                                                        // 当前是整档预设时，第一次点效果就是替换掉它
+                                                        val base = if (activeModes.any { it in comboModes }) {
+                                                            emptySet()
+                                                        } else {
+                                                            activeModes
+                                                        }
+                                                        val next = if (mode in base) base - mode else base + mode
+                                                        when {
+                                                            next.isEmpty() ->
+                                                                onUpdate(settings.copy(stageLightMode = StageLightMode.OFF))
+                                                            next.size == 1 ->
+                                                                onUpdate(settings.copy(stageLightMode = next.first()))
+                                                            else ->
+                                                                onUpdate(
+                                                                    settings.copy(
+                                                                        stageLightMode = StageLightMode.CUSTOM,
+                                                                        stageLightCustomLayers = next.joinToString(",") { it.name },
+                                                                    ),
+                                                                )
+                                                        }
                                                     }
-                                                } else if (mode == StageLightMode.CUSTOM &&
-                                                    settings.stageLightMode in layerModes &&
-                                                    settings.stageLightMode !in customSet.map { StageLightMode.valueOf(it) }
-                                                ) {
-                                                    // 从单档切到自定义时，把原来正亮着的那层带上，
-                                                    // 免得一切过去画面突然换了个样
-                                                    onUpdate(
-                                                        settings.copy(
-                                                            stageLightMode = StageLightMode.CUSTOM,
-                                                            stageLightCustomLayers = (customSet + settings.stageLightMode.name)
-                                                                .joinToString(","),
-                                                        ),
-                                                    )
-                                                } else {
-                                                    onUpdate(settings.copy(stageLightMode = mode))
                                                 }
                                             },
                                         )
-                                        if (settings.stageLightMode == StageLightMode.CUSTOM) {
+                                        val layered = activeModes.size > 1
+                                        if (layered) {
                                             Spacer(Modifier.height(6.dp))
                                             Text(
-                                                text = "自定义：点上面任意图标叠加或取消，可多选（已选 ${customSet.size} 层）",
+                                                text = "已叠加 ${activeModes.size} 层：点已亮的图标可取消，点新的继续加",
                                                 color = Color(0xB8DDF6FF),
                                                 fontSize = 11.sp,
                                                 lineHeight = 16.sp,

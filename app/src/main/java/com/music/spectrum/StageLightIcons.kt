@@ -50,18 +50,15 @@ private val GradEnd = Color(0xFF9B7BFF)
 /** 一次格子点击 */
 @Composable
 fun StageModeGrid(
-    selected: StageLightMode,
+    active: Set<StageLightMode>,
     onSelect: (StageLightMode) -> Unit,
     modifier: Modifier = Modifier,
-    /** 自定义模式下已经点亮的叠加层（存枚举名） */
-    customLayers: Set<String> = emptySet(),
 ) {
-    /** 自定义模式下，单个图标算不算“亮着” */
-    fun isOn(mode: StageLightMode): Boolean =
-        if (selected == StageLightMode.CUSTOM) customLayers.contains(mode.name) else mode == selected
-    val scenes = StageLightMode.entries.filter { it != StageLightMode.OFF }
+    // 11 个效果 + 关闭，正好 12 格四行三列；“自定义”不再单独占格
+    val cells = StageLightMode.entries.filter { it != StageLightMode.OFF && it != StageLightMode.CUSTOM } +
+        StageLightMode.OFF
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        scenes.chunked(3).forEach { row ->
+        cells.chunked(3).forEach { row ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -69,19 +66,13 @@ fun StageModeGrid(
                 row.forEach { mode ->
                     StageModeCell(
                         mode = mode,
-                        selected = isOn(mode),
+                        selected = mode in active || (mode == StageLightMode.OFF && active.isEmpty()),
                         modifier = Modifier.weight(1f),
                     ) { onSelect(mode) }
                 }
-                // 最后一行不满 3 个时补空位，保证网格始终对齐
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
-        StageModeCell(
-            mode = StageLightMode.OFF,
-            selected = selected == StageLightMode.OFF,
-            modifier = Modifier.fillMaxWidth(),
-        ) { onSelect(StageLightMode.OFF) }
     }
 }
 
