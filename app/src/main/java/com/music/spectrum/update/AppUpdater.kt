@@ -41,7 +41,9 @@ data class UpdateInfo(
     val apkUrlGitee: String = "",
     /** 海外快链（GitHub 滚动 Release）；空表示没有 */
     val apkUrlGitHub: String = "",
-    /** 完整更新说明的网页地址；清单里只放三行摘要，详情看这里 */
+    /** 完整更新说明；清单里 `release_notes_full`，在 App 内直接完整展示 */
+    val notesFull: String = "",
+    /** 网页版归档地址；只有清单没给完整说明时才作为兜底入口 */
     val notesUrl: String = "",
 )
 
@@ -70,6 +72,37 @@ object AppUpdater {
     // 公有读桶，music-spectrum/ 前缀与流光素材隔离
     private const val VERSION_URL =
         "https://oled-clock-media-1567795587.cos.ap-guangzhou.myqcloud.com/music-spectrum/version.json"
+    /** 从 {语言: 文案} / 文案数组 / 纯文本里取当前语言（缺了回退中文、英文） */
+    private fun pickLocalized(raw: Any?): String {
+        fun textOf(v: Any?): String = when (v) {
+            null -> ""
+            is String -> v.trim()
+            is org.json.JSONArray -> buildString {
+                for (i in 0 until v.length()) {
+                    val line = v.optString(i, "").trim()
+                    if (line.isNotEmpty()) append(line).append('\n')
+                }
+            }.trim()
+            else -> v.toString().trim()
+        }
+        if (raw is org.json.JSONObject) {
+            val lang = java.util.Locale.getDefault().language
+            val order = when (lang) {
+                "zh" -> listOf("zh", "zh_cn", "zh_hans", "zh_hant", "en")
+                "en" -> listOf("en", "zh", "zh_hant")
+                else -> listOf(lang, "zh", "en", "zh_hant")
+            }
+            for (k in order) textOf(raw.opt(k)).takeIf { it.isNotEmpty() }?.let { return it }
+            val it = raw.keys()
+            while (it.hasNext()) {
+                val v = textOf(raw.opt(it.next()))
+                if (v.isNotEmpty()) return v
+            }
+            return ""
+        }
+        return textOf(raw)
+    }
+
     private const val CONNECT_TIMEOUT_MS = 15_000
     private const val READ_TIMEOUT_MS = 30_000
 
@@ -184,6 +217,7 @@ object AppUpdater {
                     apkUrlCos = o.optString("apkUrlCos", "").trim(),
                     apkUrlGitee = o.optString("apkUrlGitee", "").trim(),
                     apkUrlGitHub = o.optString("apkUrlGitHub", "").trim(),
+                    notesFull = pickLocalized(o.opt("release_notes_full")),
                     notesUrl = o.optString("notesUrl", "").trim(),
                 )
                 val info = base.copy(major = serverMajor || isMajorJump(currentVersionName(app), base.versionName))

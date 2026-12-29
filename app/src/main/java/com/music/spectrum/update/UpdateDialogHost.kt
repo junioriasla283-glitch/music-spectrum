@@ -87,12 +87,15 @@ fun UpdateDialogHost() {
                             )
                             Spacer(Modifier.height(8.dp))
                         }
-                        if (info.notes.isNotBlank()) {
-                            Text(info.notes, color = BodyColor, fontSize = 13.sp, lineHeight = 20.sp)
+                        val shownNotes = info.notesFull.ifBlank { info.notes }
+                        if (shownNotes.isNotBlank()) {
+                            Text(shownNotes, color = BodyColor, fontSize = 13.sp, lineHeight = 20.sp)
                         } else {
                             Text("优化体验与稳定性。", color = BodyColor, fontSize = 13.sp)
                         }
-                        if (info.notesUrl.isNotBlank()) {
+                        // 完整说明已经在 App 内滚动显示，正常不引导跳网页；
+                        // 只有清单没给完整说明时，才给一个归档入口兜底。
+                        if (info.notesUrl.isNotBlank() && info.notesFull.isBlank()) {
                             Spacer(Modifier.height(6.dp))
                             Text(
                                 "查看完整更新说明 ›",
